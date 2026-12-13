@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>swerve_description</name>
+  <version>0.1.0</version>
+  <description>Models of the 4WS (swerve) robot: MuJoCo scene and robot.</description>
+  <maintainer email="todo@todo.todo">robotics group</maintainer>
+  <license>TODO</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

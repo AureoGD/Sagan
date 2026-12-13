@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>swerve_bringup</name>
+  <version>0.1.0</version>
+  <description>Launch and configuration of the 4WS robot (simulation or real hardware).</description>
+  <maintainer email="todo@todo.todo">robotics group</maintainer>
+  <license>TODO</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>swerve_description</exec_depend>
+  <exec_depend>swerve_hardware</exec_depend>
+  <exec_depend>swerve_controller</exec_depend>
+  <exec_depend>swerve_mujoco</exec_depend>
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>joint_state_broadcaster</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>teleop_twist_keyboard</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

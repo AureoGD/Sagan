@@ -1,0 +1,7 @@
+<library path="swerve_hardware">
+  <class name="swerve_hardware/SwerveSystem"
+         type="swerve_hardware::SwerveSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>4WS robot hardware: LowCmd / LowState bridge, the same for the simulator and the real robot.</description>
+  </class>
+</library>

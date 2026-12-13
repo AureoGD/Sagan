@@ -1,0 +1,38 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz, matches the low-level command rate
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    swerve_controller:
+      type: swerve_controller/SwerveController
+
+swerve_controller:
+  ros__parameters:
+    steer_joints: [steer_fl, steer_fr, steer_rl, steer_rr]
+    wheel_joints: [wheel_fl, wheel_fr, wheel_rl, wheel_rr]
+    wheel_x: [0.245, 0.245, -0.245, -0.245]   # m, body frame
+    wheel_y: [0.245, -0.245, 0.245, -0.245]
+    wheel_radius: 0.10                        # m
+    max_steer_angle: 1.5707963                # rad, steering joint limit
+    flip_hysteresis: 0.17                     # rad (10 deg) past the limit before a wheel flips
+    flip_stop_angle: 1.05                     # rad (60 deg): larger steering swings brake to a stop first
+
+    max_wheel_speed: 10.0      # rad/s; Yahboom $spd limit 1000 mm/s at r = 0.10 m
+    max_linear_speed: 1.0      # m/s (wheel limit above)
+    max_angular_speed: 3.0     # rad/s
+    max_linear_accel: 1.0      # m/s^2
+    max_angular_accel: 3.0     # rad/s^2
+
+    hold_speed: 0.005          # m/s at a wheel; below it the wheel keeps its angle
+    cmd_deadband: 0.03         # m/s at the fastest wheel; smaller commands count as zero
+    steer_tolerance: 0.087     # rad (5 deg): wheels at full speed below this steering error
+    steer_stop: 0.52           # rad (30 deg): wheels stopped above this steering error
+
+    cmd_vel_timeout: 0.5       # s; the robot stops when /cmd_vel stops
+    cmd_vel_topic: /cmd_vel
+    odom_topic: /odom
+    odom_frame_id: odom
+    base_frame_id: base_link
+    publish_tf: true

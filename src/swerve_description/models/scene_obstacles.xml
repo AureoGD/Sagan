@@ -1,0 +1,31 @@
+<!-- Test world for the lidar: the standard scene plus walls, boxes, posts
+     and a low step within about 8 m of the start (robot at 0,0 facing +x). -->
+<mujoco model="swerve_scene_obstacles">
+  <include file="scene.xml"/>
+
+  <default>
+    <default class="obstacle">
+      <geom rgba="0.72 0.70 0.66 1"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <!-- Walls: 4 m ahead, and to the left. -->
+    <geom name="wall_front" class="obstacle" type="box" pos="4.0 0.5 0.5" size="0.1 2.5 0.5"/>
+    <geom name="wall_left" class="obstacle" type="box" pos="1.0 3.5 0.5" size="3.0 0.1 0.5"/>
+    <!-- Boxes of different heights. -->
+    <geom name="box_1" class="obstacle" type="box" pos="2.0 -1.2 0.2" size="0.25 0.25 0.2"
+          rgba="0.80 0.45 0.25 1"/>
+    <geom name="box_2" class="obstacle" type="box" pos="1.5 1.3 0.4" size="0.3 0.2 0.4"
+          rgba="0.30 0.55 0.75 1"/>
+    <geom name="low_step" class="obstacle" type="box" pos="2.6 0.0 0.04" size="0.3 0.6 0.04"
+          rgba="0.55 0.55 0.55 1"/>
+    <!-- Posts. -->
+    <geom name="post_1" class="obstacle" type="cylinder" pos="3.0 -2.5 0.6" size="0.06 0.6"/>
+    <geom name="post_2" class="obstacle" type="cylinder" pos="-1.5 -1.5 0.6" size="0.06 0.6"/>
+    <geom name="post_3" class="obstacle" type="cylinder" pos="-2.0 1.5 0.6" size="0.06 0.6"/>
+    <!-- Ball on the ground. -->
+    <geom name="ball" class="obstacle" type="sphere" pos="1.2 -0.3 0.15" size="0.15"
+          rgba="0.85 0.75 0.20 1"/>
+  </worldbody>
+</mujoco>

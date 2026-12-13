@@ -1,0 +1,5 @@
+# Used by robot.launch.py odom_tf:=true (default): the swerve controller
+# publishes odom -> base_link from wheel odometry.
+swerve_controller:
+  ros__parameters:
+    publish_tf: true

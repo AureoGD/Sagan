@@ -1,0 +1,17 @@
+# Flattens the L1 cloud into a 360 deg LaserScan in base_link for slam_toolbox
+# and the costmaps. Only points between min_height and max_height above the
+# ground count, so the ground the lidar sees is ignored.
+pointcloud_to_laserscan:
+  ros__parameters:
+    target_frame: base_link
+    transform_tolerance: 0.05
+    min_height: 0.10   # above ground noise; obstacles lower than this are not seen
+    max_height: 1.00   # robot plus margin
+    angle_min: -3.14159
+    angle_max: 3.14159
+    angle_increment: 0.0087  # 0.5 deg
+    scan_time: 0.1           # L1 cloud rate 10 Hz
+    range_min: 0.50   # drops the robot's own wheels (corners 0.49 m from the center)
+    range_max: 20.0
+    use_inf: true
+    inf_epsilon: 1.0

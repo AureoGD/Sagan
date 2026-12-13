@@ -1,0 +1,57 @@
+# Simulator parameters. Values marked PLACEHOLDER are first guesses: replace
+# them with bench measurements of the real robot (see the README).
+swerve_mujoco:
+  ros__parameters:
+    ground: grass                # grass | dirt | checker
+
+    # Bus timing of the real driver (Yahboom serial + Feetech servo bus).
+    cmd_rate: 100.0              # Hz, how often commands are written     PLACEHOLDER
+    cmd_latency: 0.004           # s, command delay to the hardware        PLACEHOLDER
+    cmd_timeout: 0.5             # s, wheels stop when LowCmd stops
+    state_rate: 100.0            # Hz, how often the hardware is read      PLACEHOLDER
+    state_latency: 0.004         # s, age of a reading when published      PLACEHOLDER
+    ground_truth_rate: 50.0      # Hz, /swerve/ground_truth (sim only)
+    battery_voltage: 12.0        # V
+
+    # Feetech STS3215 steering servos (at the steering axis).
+    steer:
+      stall_torque: 2.9          # N m; 12 V version about 30 kg cm       PLACEHOLDER
+      no_load_speed: 4.7         # rad/s                                  PLACEHOLDER
+      default_max_accel: 50.0    # rad/s^2 when LowCmd gives 0            PLACEHOLDER
+      kp: 30.0                   # N m/rad, servo position loop           PLACEHOLDER
+      kd: 1.0                    # N m s/rad                              PLACEHOLDER
+      deadband_ticks: 1
+      ticks_per_rev: 4096
+      temperature: 30.0          # deg C reported
+
+    # 520 motor 1:30 + Yahboom board speed PID (at the wheel).
+    wheel:
+      time_constant: 0.08        # s, measured closed-loop response        PLACEHOLDER
+      dead_time: 0.02            # s                                      PLACEHOLDER
+      max_accel: 200.0           # rad/s^2, board ramp limit (if any)      PLACEHOLDER
+      max_speed: 10.0            # rad/s; board $spd limit 1000 mm/s / 0.10 m wheel radius
+      stall_torque: 0.47         # N m; 4.8 kg cm (Yahboom MD520Z30_12V spec)
+      no_load_speed: 35.0        # rad/s; 333 rpm (Yahboom spec, 12 V)
+      tracking_gain: 1.0         # N m s/rad, keep the motor lag small     PLACEHOLDER
+      counts_per_rev: 1320       # 11 lines x 4 edges x 30 gear (Yahboom docs)
+      speed_period: 0.01         # s; board reports counts per 10 ms ($MTEP)
+
+    # Simulated Unitree L1 lidar (mounting pose: models/swerve_robot.xml and
+    # urdf/swerve.urdf). Topics and frames should match the real driver.
+    lidar:
+      enabled: true
+      points_per_second: 21600.0   # Unitree spec (check your variant)
+      horizontal_rate: 11.0        # Hz
+      vertical_rate: 180.0         # Hz
+      min_range: 0.05              # m
+      max_range: 30.0              # m
+      range_noise: 0.01            # m, 1 sigma                          PLACEHOLDER
+      frame_rate: 10.0             # clouds per second                   CHECK DRIVER
+      cloud_topic: /unilidar/cloud                                     # CHECK DRIVER
+      cloud_frame: unilidar_lidar                                      # CHECK DRIVER
+      imu_topic: /unilidar/imu                                         # CHECK DRIVER
+      imu_frame: unilidar_imu                                          # CHECK DRIVER
+      imu_rate: 250.0              # Hz, Unitree spec
+      gyro_noise: 0.002            # rad/s                                PLACEHOLDER
+      gyro_bias: [0.002, -0.001, 0.003]  # rad/s, uncalibrated offset   PLACEHOLDER
+      accel_noise: 0.02            # m/s^2                                PLACEHOLDER

@@ -1,0 +1,5 @@
+# Used by robot.launch.py odom_tf:=false: another node (the EKF in
+# swerve_navigation) publishes odom -> base_link; /odom is still published.
+swerve_controller:
+  ros__parameters:
+    publish_tf: false

@@ -1,0 +1,145 @@
+<!-- Simplified 4WS (swerve) robot: chassis, 4 steering joints, 4 wheels.
+     Included by scene.xml. -->
+<mujoco model="swerve_robot">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
+
+  <default>
+    <geom condim="4" friction="1.2 0.02 0.002" solref="0.02 1"/>
+    <!-- Steering axis: armature = reflected inertia of the STS3215 rotor and
+         gearbox, frictionloss = gearbox friction. Placeholders until measured. -->
+    <default class="steer">
+      <joint damping="0.05" armature="0.01" frictionloss="0.05"/>
+    </default>
+    <!-- Wheel axle: 520 motor with 1:30 gearbox. Small damping: the motor's
+         no-load speed (in the actuator model) already includes gearbox
+         friction. Placeholders until measured. -->
+    <default class="wheel">
+      <joint damping="0.001" armature="0.005" frictionloss="0.02"/>
+    </default>
+    <!-- Torque actuators. The torque is computed each step by the actuator
+         models in swerve_mujoco (servo and motor limits live there). -->
+    <default class="drive">
+      <motor ctrllimited="false"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <!-- Chassis center z=0.255 m; wheel centers z=0.100 m. -->
+    <body name="chassis" pos="0 0 0.255">
+      <freejoint name="root"/>
+      <geom name="main_chassis" type="box" size="0.21 0.21 0.055"
+            mass="8.0" rgba="0.20 0.34 0.48 1"/>
+      <!-- Visual-only arrow showing the robot's front (+x). -->
+      <geom name="front_marker" type="box" pos="0.12 0 0.071"
+            size="0.05 0.015 0.003" contype="0" conaffinity="0"
+            mass="0" rgba="0.95 0.55 0.10 1"/>
+      <geom name="upper_deck" type="box" pos="0 0 0.061"
+            size="0.17 0.17 0.008" mass="0.25"
+            rgba="0.42 0.53 0.63 1"/>
+
+      <!-- Front bracket (vertical plate) and Unitree L1 lidar (about
+           75 x 75 x 65 mm, 230 g). Frame "lidar": z = dome axis, tilted
+           90 deg: pointing straight forward (euler y = 1.5708 rad), so the
+           L1 covers the whole half-space ahead: ground, sides and up.
+           Keep in step with lidar_joint in urdf/swerve.urdf. -->
+      <geom name="lidar_bracket" type="box" pos="0.225 0 0.100" size="0.012 0.03 0.03"
+            mass="0.05" rgba="0.25 0.25 0.27 1"/>
+      <body name="lidar" pos="0.270 0 0.115" euler="0 1.5708 0">
+        <geom name="lidar_base" type="box" pos="0 0 -0.018" size="0.0375 0.0375 0.015"
+              mass="0.15" rgba="0.12 0.12 0.13 1"/>
+        <geom name="lidar_dome" type="sphere" size="0.03" pos="0 0 0.002"
+              mass="0.08" rgba="0.35 0.37 0.40 1"/>
+        <site name="lidar_frame" pos="0 0 0" size="0.005" rgba="1 0 0 0"/>
+        <site name="lidar_imu" pos="0 0 -0.02" size="0.005" rgba="0 1 0 0"/>
+      </body>
+
+      <!-- Wheel centers: (+/-0.245, +/-0.245), square spacing 0.49 m. -->
+      <!-- Independent steering joints: +/-90 deg. -->
+
+      <body name="front_left_steering" pos="0.245 0.245 -0.155">
+        <joint name="steer_fl" class="steer" type="hinge" axis="0 0 1"
+               range="-1.5707963 1.5707963"/>
+        <geom name="steering_hub_fl" type="cylinder" size="0.038 0.018"
+              mass="0.12" rgba="0.68 0.70 0.73 1"/>
+        <body name="front_left_wheel">
+          <joint name="wheel_fl" class="wheel" type="hinge" axis="0 1 0"/>
+          <geom name="tire_fl" type="cylinder" size="0.10 0.025"
+                quat="0.70710678 0.70710678 0 0" mass="0.65"
+                rgba="0.07 0.08 0.09 1"/>
+          <geom name="tire_stripe_fl" type="box" size="0.085 0.0265 0.012"
+                contype="0" conaffinity="0" mass="0"
+                rgba="0.92 0.92 0.92 1"/>
+        </body>
+      </body>
+
+      <body name="front_right_steering" pos="0.245 -0.245 -0.155">
+        <joint name="steer_fr" class="steer" type="hinge" axis="0 0 1"
+               range="-1.5707963 1.5707963"/>
+        <geom name="steering_hub_fr" type="cylinder" size="0.038 0.018"
+              mass="0.12" rgba="0.68 0.70 0.73 1"/>
+        <body name="front_right_wheel">
+          <joint name="wheel_fr" class="wheel" type="hinge" axis="0 1 0"/>
+          <geom name="tire_fr" type="cylinder" size="0.10 0.025"
+                quat="0.70710678 0.70710678 0 0" mass="0.65"
+                rgba="0.07 0.08 0.09 1"/>
+          <geom name="tire_stripe_fr" type="box" size="0.085 0.0265 0.012"
+                contype="0" conaffinity="0" mass="0"
+                rgba="0.92 0.92 0.92 1"/>
+        </body>
+      </body>
+
+      <body name="rear_left_steering" pos="-0.245 0.245 -0.155">
+        <joint name="steer_rl" class="steer" type="hinge" axis="0 0 1"
+               range="-1.5707963 1.5707963"/>
+        <geom name="steering_hub_rl" type="cylinder" size="0.038 0.018"
+              mass="0.12" rgba="0.68 0.70 0.73 1"/>
+        <body name="rear_left_wheel">
+          <joint name="wheel_rl" class="wheel" type="hinge" axis="0 1 0"/>
+          <geom name="tire_rl" type="cylinder" size="0.10 0.025"
+                quat="0.70710678 0.70710678 0 0" mass="0.65"
+                rgba="0.07 0.08 0.09 1"/>
+          <geom name="tire_stripe_rl" type="box" size="0.085 0.0265 0.012"
+                contype="0" conaffinity="0" mass="0"
+                rgba="0.92 0.92 0.92 1"/>
+        </body>
+      </body>
+
+      <body name="rear_right_steering" pos="-0.245 -0.245 -0.155">
+        <joint name="steer_rr" class="steer" type="hinge" axis="0 0 1"
+               range="-1.5707963 1.5707963"/>
+        <geom name="steering_hub_rr" type="cylinder" size="0.038 0.018"
+              mass="0.12" rgba="0.68 0.70 0.73 1"/>
+        <body name="rear_right_wheel">
+          <joint name="wheel_rr" class="wheel" type="hinge" axis="0 1 0"/>
+          <geom name="tire_rr" type="cylinder" size="0.10 0.025"
+                quat="0.70710678 0.70710678 0 0" mass="0.65"
+                rgba="0.07 0.08 0.09 1"/>
+          <geom name="tire_stripe_rr" type="box" size="0.085 0.0265 0.012"
+                contype="0" conaffinity="0" mass="0"
+                rgba="0.92 0.92 0.92 1"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Steering torque (N m), from the STS3215 model. -->
+    <motor name="steer_fl_motor" class="drive" joint="steer_fl"/>
+    <motor name="steer_fr_motor" class="drive" joint="steer_fr"/>
+    <motor name="steer_rl_motor" class="drive" joint="steer_rl"/>
+    <motor name="steer_rr_motor" class="drive" joint="steer_rr"/>
+
+    <!-- Wheel torque (N m), from the Yahboom board + 520 motor model. -->
+    <motor name="wheel_fl_motor" class="drive" joint="wheel_fl"/>
+    <motor name="wheel_fr_motor" class="drive" joint="wheel_fr"/>
+    <motor name="wheel_rl_motor" class="drive" joint="wheel_rl"/>
+    <motor name="wheel_rr_motor" class="drive" joint="wheel_rr"/>
+  </actuator>
+
+  <!-- IMU inside the L1 (published like the driver's IMU topic). -->
+  <sensor>
+    <accelerometer name="lidar_accel" site="lidar_imu"/>
+    <gyro name="lidar_gyro" site="lidar_imu"/>
+  </sensor>
+</mujoco>
