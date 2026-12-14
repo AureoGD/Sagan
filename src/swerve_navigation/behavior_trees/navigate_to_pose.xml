@@ -1,0 +1,41 @@
+<!--
+  Nav2 "to pose" tree for Sagan. Replans every second, and when a replan
+  fails keeps driving on the last good path; see navigate_through_poses.xml
+  for why. Recoveries only clear the costmaps and wait (no BackUp / Spin: the
+  lidar cannot see behind or beside the robot).
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="1" name="ComputePath">
+            <Fallback name="ReplanOrKeep">
+              <Sequence name="Replan">
+                <ComputePathToPose goal="{goal}" path="{new_path}" planner_id="GridBased"/>
+                <CopyPath input_path="{new_path}" output_path="{path}"/>
+              </Sequence>
+              <ReactiveSequence name="KeepLastPath">
+                <PathUsable path="{path}" goal="{goal}"/>
+                <IsPathValid path="{path}"/>
+              </ReactiveSequence>
+            </Fallback>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath"/>
+          <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated/>
+        <Sequence name="ClearAndWait">
+          <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+          <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+          <Wait wait_duration="2"/>
+        </Sequence>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

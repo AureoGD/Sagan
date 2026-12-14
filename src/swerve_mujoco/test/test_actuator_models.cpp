@@ -116,8 +116,19 @@ TEST(FeetechServo, GoalsAreClampedToTheRange)
   FeetechServo servo{ServoParams{}};
   servo.reset(0.0);
   servo.set_enabled(true);
-  servo.set_goal(3.0, 0.0, 0.0);
-  EXPECT_DOUBLE_EQ(servo.goal(), M_PI / 2);
+  servo.set_goal(4.0, 0.0, 0.0);   // past the +/-180 deg single-turn range
+  EXPECT_NEAR(servo.goal(), M_PI, 1e-12);
+}
+
+TEST(FeetechServo, GoalIsWholeRegisterSteps)
+{
+  FeetechServo servo{ServoParams{}};
+  servo.reset(0.0);
+  servo.set_enabled(true);
+  servo.set_goal(0.1234, 2.0, 10.0);
+  const double steps = servo.goal() / (2 * M_PI / 4096);
+  EXPECT_NEAR(steps, std::round(steps), 1e-9);
+  EXPECT_NEAR(servo.goal(), 0.1234, 0.5 * 2 * M_PI / 4096 + 1e-12);
 }
 
 TEST(WheelDrive, FollowsTheSetpointAfterTheDeadTime)

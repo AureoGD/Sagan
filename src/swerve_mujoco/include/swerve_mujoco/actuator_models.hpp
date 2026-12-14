@@ -73,13 +73,16 @@ struct ServoParams
 {
   double stall_torque = 2.9;        // N m (STS3215 12 V: about 30 kg cm)
   double no_load_speed = 4.7;       // rad/s
-  double default_max_accel = 50.0;  // rad/s^2, used when the command gives 0
+  double default_max_accel = 38.96; // rad/s^2 when the command gives 0: ACC register 254
   double kp = 30.0;                 // N m/rad, internal position loop
   double kd = 1.0;                  // N m s/rad
   int deadband_ticks = 1;           // no correction within this error
   int ticks_per_rev = 4096;         // encoder resolution
-  double min_position = -M_PI / 2;  // rad, goals are clamped to this range
-  double max_position = M_PI / 2;
+  double min_position = -M_PI;      // rad, goals are clamped to this range
+  double max_position = M_PI;
+  // Register units of the STS series (goals are integers on the servo):
+  // speed in steps/s, acceleration in 100 steps/s^2 (ACC 1..254).
+  int max_accel_units = 254;
 };
 
 class FeetechServo
@@ -89,13 +92,21 @@ public:
   explicit FeetechServo(const ServoParams & params)
   : p_(params) {}
 
-  // Goal as written to the servo registers. max_speed / max_accel of 0 mean
-  // "servo maximum" / "servo default", as on the real servo.
+  // Goal as written to the servo registers: GOAL_POSITION (steps),
+  // GOAL_SPEED (steps/s) and ACC (100 steps/s^2), rounded to whole register
+  // units as the driver writes them. max_speed / max_accel of 0 mean "servo
+  // maximum" / "servo default", as on the real servo.
   void set_goal(double position, double max_speed, double max_accel)
   {
-    goal_ = std::clamp(position, p_.min_position, p_.max_position);
-    max_speed_ = max_speed > 0.0 ? std::min(max_speed, p_.no_load_speed) : p_.no_load_speed;
-    max_accel_ = max_accel > 0.0 ? max_accel : p_.default_max_accel;
+    goal_ = quantize(std::clamp(position, p_.min_position, p_.max_position));
+    const double speed_unit = tick();          // rad/s per GOAL_SPEED unit
+    const double accel_unit = 100.0 * tick();  // rad/s^2 per ACC unit
+    max_speed_ = max_speed > 0.0 ?
+      std::max(1.0, std::round(std::min(max_speed, p_.no_load_speed) / speed_unit)) * speed_unit :
+      p_.no_load_speed;
+    max_accel_ = max_accel > 0.0 ?
+      std::clamp(std::round(max_accel / accel_unit), 1.0, double(p_.max_accel_units)) * accel_unit :
+      p_.default_max_accel;
   }
 
   // Torque on: the servo starts from where it is (no jump).
@@ -194,7 +205,8 @@ struct WheelParams
   double max_speed = 30.0;       // rad/s, setpoints are clamped to this
   double stall_torque = 1.0;     // N m at the wheel (motor x gearbox)
   double no_load_speed = 35.0;   // rad/s at the wheel (about 333 rpm)
-  double tracking_gain = 1.0;    // N m s/rad, how hard the motor follows
+  double tracking_gain = 1.0;    // N m s/rad, how hard the motor follows (P)
+  double integral_gain = 10.0;   // N m/rad, removes the steady error under load (I)
   int counts_per_rev = 1320;     // encoder counts per wheel turn (11 x 4 x 30)
   double speed_period = 0.01;    // s, the board measures speed over this time
 };
@@ -217,6 +229,7 @@ public:
     setpoint_delay_.reset(0.0);
     reference_ = 0.0;
     torque_ = 0.0;
+    integral_ = 0.0;
     count_ = counts_at(position);
     last_count_ = count_;
     measured_speed_ = 0.0;
@@ -233,9 +246,15 @@ public:
     change = std::clamp(change, -p_.max_accel * dt, p_.max_accel * dt);
     reference_ += change;
 
-    // Motor side: follow the reference with the torque the motor can give.
-    torque_ = p_.tracking_gain * (reference_ - velocity);
-    torque_ = limit_torque(torque_, velocity, p_.stall_torque, p_.no_load_speed);
+    // Motor side: the board's PI speed loop, limited to what the motor can
+    // give. The integral holds the speed under load (the board runs a PID);
+    // it stops growing while the torque is saturated (anti-windup).
+    const double error = reference_ - velocity;
+    const double wanted = p_.tracking_gain * error + p_.integral_gain * (integral_ + error * dt);
+    torque_ = limit_torque(wanted, velocity, p_.stall_torque, p_.no_load_speed);
+    if (std::abs(torque_ - wanted) < 1e-12) {
+      integral_ += error * dt;
+    }
 
     // Encoder and the board's speed measurement.
     count_ = counts_at(position);
@@ -263,6 +282,7 @@ private:
   DelayLine<double> setpoint_delay_;
   double reference_ = 0.0;
   double torque_ = 0.0;
+  double integral_ = 0.0;
   int32_t count_ = 0;
   int32_t last_count_ = 0;
   double measured_speed_ = 0.0;

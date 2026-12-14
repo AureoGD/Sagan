@@ -35,7 +35,7 @@ def generate_launch_description():
         DeclareLaunchArgument("sim", default_value="true",
                               description="true: MuJoCo simulator; false: real robot"),
         DeclareLaunchArgument("world", default_value="empty",
-                              description="simulator world: empty or obstacles"),
+                              description="simulator world: empty, obstacles, gaps or terrain"),
         DeclareLaunchArgument("ground", default_value="grass",
                               description="simulator ground: grass, dirt or checker"),
         DeclareLaunchArgument("headless", default_value="false",

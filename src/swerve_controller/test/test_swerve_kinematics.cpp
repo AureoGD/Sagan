@@ -162,3 +162,36 @@ TEST(SteeringGate, FullThenLinearThenZero)
   EXPECT_NEAR(steering_gate(deg(17.5), deg(5), deg(30)), 0.5, 1e-12);
   EXPECT_DOUBLE_EQ(steering_gate(deg(45), deg(5), deg(30)), 0.0);
 }
+
+// Steering range +/-170 deg (+10 deg hysteresis = the servo's +/-180 deg):
+// near the limit the wheel must not "wrap" across it; the swing counted is
+// the physical one through zero.
+TEST(SwerveKinematics, WideRangeNoWrapAcrossLimit)
+{
+  const auto k = SwerveKinematics({0.145, 0.145, -0.145, -0.145},
+      {0.145, -0.145, 0.145, -0.145}, kRadius, deg(170), deg(10));
+  // Wheel at -172 deg (in the hysteresis band). Wanted direction +172 deg
+  // (= -188 deg, past the servo). Options: +172 (swing 344 deg) or reverse
+  // drive at -8 deg (swing 164 deg). Expect the reverse option.
+  const double vx = std::cos(deg(172)), vy = std::sin(deg(172));
+  const auto c = k.inverse({vx, vy, 0.0}, {deg(-172), deg(-172), deg(-172), deg(-172)}, 0.0);
+  for (const auto & m : c) {
+    EXPECT_NEAR(m.angle, deg(-8), 1e-9);
+    EXPECT_LT(m.speed, 0.0);
+  }
+  // Wheel at 160 deg, wanted 175 deg: inside the range, small swing, forward.
+  const auto d = k.inverse({std::cos(deg(175)), std::sin(deg(175)), 0.0},
+      {deg(160), deg(160), deg(160), deg(160)}, 0.0);
+  for (const auto & m : d) {
+    EXPECT_NEAR(m.angle, deg(170), 1e-9);   // in the hysteresis band: clamped to the limit
+    EXPECT_GT(m.speed, 0.0);
+  }
+  // Wanted 120 deg from 0: forward at 120 (swing 120) beats reverse at -60?
+  // No: -60 is the smaller swing (60 deg), driving backwards.
+  const auto e = k.inverse({std::cos(deg(120)), std::sin(deg(120)), 0.0},
+      {0.0, 0.0, 0.0, 0.0}, 0.0);
+  for (const auto & m : e) {
+    EXPECT_NEAR(m.angle, deg(-60), 1e-9);
+    EXPECT_LT(m.speed, 0.0);
+  }
+}

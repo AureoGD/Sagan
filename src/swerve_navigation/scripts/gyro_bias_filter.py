@@ -27,6 +27,11 @@ class GyroBiasFilter(Node):
         self.settle_time = self.declare_parameter("settle_time", 0.5).value     # s still before use
         self.calibration_time = self.declare_parameter("calibration_time", 2.0).value  # s
         self.time_constant = self.declare_parameter("time_constant", 10.0).value  # s, later updates
+        # Later updates skip samples this far from the current bias (rad/s): the
+        # chassis can turn while the wheels report standstill (e.g. wheels
+        # steering in place), and that rotation was averaged in as bias (trek3
+        # mapping: 0.9 deg/min heading drift; gyro noise is 0.002 rad/s).
+        self.max_update = self.declare_parameter("max_update", 0.01).value
 
         self.bias = [0.0, 0.0, 0.0]
         self.calibrated = False
@@ -71,7 +76,7 @@ class GyroBiasFilter(Node):
                     self.get_logger().info(
                         "gyro bias [%.4f %.4f %.4f] rad/s from %d samples"
                         % (*self.bias, self.samples))
-            else:
+            elif all(abs(x - b) < self.max_update for b, x in zip(self.bias, sample)):
                 a = min(1.0, dt / self.time_constant)
                 self.bias = [b + a * (x - b) for b, x in zip(self.bias, sample)]
         elif not self.calibrated:

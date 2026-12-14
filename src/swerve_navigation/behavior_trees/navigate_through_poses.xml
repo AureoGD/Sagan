@@ -1,0 +1,50 @@
+<!--
+  Nav2 "through poses" tree for Sagan. Replans every second, and when a
+  replan fails keeps driving on the last good path (if it still ends at the
+  goal and is not blocked). In a 0.60 m opening the planner sees the robot
+  centre as free only within a few cm of the middle: a replan from slightly
+  off-centre fails ("Starting point in lethal space"), and stopping there
+  left the robot stuck inside the trek1 channel. Replanning only when the
+  path was blocked was tried too: a path the robot had drifted away from was
+  never refreshed ("Resulting plan has 0 poses in it" from MPPI).
+  CopyPath and PathUsable: src/swerve_bt_nodes.cpp.
+  Recoveries only clear the costmaps and wait: no BackUp and no Spin, because
+  the L1 lidar looks forward and cannot see what is behind or beside the
+  robot (a back-up drove it into the arena border in tests).
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="1" name="ComputePath">
+            <Fallback name="ReplanOrKeep">
+              <Sequence name="Replan">
+                <RemovePassedGoals input_goals="{goals}" output_goals="{goals}" radius="0.4"/>
+                <ComputePathThroughPoses goals="{goals}" path="{new_path}" planner_id="GridBased"/>
+                <CopyPath input_path="{new_path}" output_path="{path}"/>
+              </Sequence>
+              <ReactiveSequence name="KeepLastPath">
+                <PathUsable path="{path}" goals="{goals}"/>
+                <IsPathValid path="{path}"/>
+              </ReactiveSequence>
+            </Fallback>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath"/>
+          <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated/>
+        <Sequence name="ClearAndWait">
+          <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+          <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+          <Wait wait_duration="2"/>
+        </Sequence>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

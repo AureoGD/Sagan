@@ -9,8 +9,10 @@
 //   /swerve/low_cmd       swerve_msgs/LowCmd     (in)
 //   /swerve/low_state     swerve_msgs/LowState   (out, state_rate)
 //   /swerve/ground_truth  nav_msgs/Odometry      (out, sim only: true pose)
+//   /swerve/movers        geometry_msgs/PoseArray (out, sim only: moving obstacles)
 //   /unilidar/cloud       sensor_msgs/PointCloud2 (out, simulated Unitree L1)
 //   /unilidar/imu         sensor_msgs/Imu        (out, IMU of the L1)
+//   /trekking/light       std_msgs/Bool          (in, recolours the robot's signal light)
 //   /clock                rosgraph_msgs/Clock    (out)
 //
 // Parameters: see config/sim.yaml. Viewer keys: Space pause, Backspace
@@ -20,12 +22,14 @@
 #include <mujoco/mujoco.h>
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
+#include <geometry_msgs/msg/pose_array.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rosgraph_msgs/msg/clock.hpp>
 #include <sensor_msgs/msg/imu.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <sensor_msgs/msg/point_field.hpp>
+#include <std_msgs/msg/bool.hpp>
 
 #include <atomic>
 #include <cmath>
@@ -42,6 +46,7 @@
 
 #include "swerve_mujoco/actuator_models.hpp"
 #include "swerve_mujoco/lidar_sim.hpp"
+#include "swerve_mujoco/moving_obstacles.hpp"
 #include "swerve_mujoco/physics.hpp"
 #include "swerve_mujoco/sim_hardware.hpp"
 #include "swerve_mujoco/viewer.hpp"
@@ -81,6 +86,8 @@ public:
     headless_ = declare_parameter<bool>("headless", false);
     real_time_factor_ = declare_parameter<double>("real_time_factor", 1.0);
     screenshot_file_ = declare_parameter<std::string>("screenshot_file", "");
+    // Moving obstacles (mover_* mocap bodies): -1 = new random pattern each run.
+    mover_seed_ = declare_parameter<int>("movers.seed", -1);
     screenshot_time_ = declare_parameter<double>("screenshot_time", 1.0);
 
     // Bus timing.
@@ -110,6 +117,7 @@ public:
     wheel_.stall_torque = declare_parameter<double>("wheel.stall_torque", wheel_.stall_torque);
     wheel_.no_load_speed = declare_parameter<double>("wheel.no_load_speed", wheel_.no_load_speed);
     wheel_.tracking_gain = declare_parameter<double>("wheel.tracking_gain", wheel_.tracking_gain);
+    wheel_.integral_gain = declare_parameter<double>("wheel.integral_gain", wheel_.integral_gain);
     wheel_.counts_per_rev = declare_parameter<int>("wheel.counts_per_rev", wheel_.counts_per_rev);
     wheel_.speed_period = declare_parameter<double>("wheel.speed_period", wheel_.speed_period);
 
@@ -143,8 +151,14 @@ public:
     clock_pub_ = create_publisher<rosgraph_msgs::msg::Clock>("/clock", 10);
     state_pub_ = create_publisher<LowState>("/swerve/low_state", 10);
     truth_pub_ = create_publisher<nav_msgs::msg::Odometry>("/swerve/ground_truth", 10);
+    movers_pub_ = create_publisher<geometry_msgs::msg::PoseArray>("/swerve/movers", 10);
     cmd_sub_ = create_subscription<LowCmd>("/swerve/low_cmd", 10,
         [this](LowCmd::ConstSharedPtr msg) {on_cmd(*msg);});
+    // Trekking signal light (rule 4.3): dark green off, light green on.
+    const std::string light_topic =
+      declare_parameter<std::string>("light_topic", "/trekking/light");
+    light_sub_ = create_subscription<std_msgs::msg::Bool>(light_topic, 10,
+        [this](std_msgs::msg::Bool::ConstSharedPtr msg) {light_on_ = msg->data;});
   }
 
   int run()
@@ -152,7 +166,13 @@ public:
     Physics physics(model_file_, ground_);
     hardware_ = std::make_unique<SimHardware>(physics.model(), servo_, wheel_);
     chassis_id_ = physics.chassis_id();
+    light_model_ = physics.model();
+    light_geom_ = mj_name2id(light_model_, mjOBJ_GEOM, "signal_light");
     setup_lidar(physics.model());
+    movers_.setup(physics.model(), mover_seed_);
+    if (movers_.size() > 0) {
+      RCLCPP_INFO(get_logger(), "%zu moving obstacle(s)", movers_.size());
+    }
     physics.set_hooks(
       [this](const mjModel * m, mjData * d) {before_step(m, d);},
       [this](const mjModel *, mjData * d) {after_reset(d);});
@@ -205,6 +225,7 @@ private:
     next_cmd_ = next_state_ = next_truth_ = next_imu_ = d->time;
     state_queue_.clear();
     scanner_.reset(d->time);
+    movers_.reset(d);
     timed_out_ = true;
   }
 
@@ -213,6 +234,8 @@ private:
   {
     const double t = d->time;
     sim_time_ = t;
+    movers_.step(d, m->opt.timestep);
+    update_light();
 
     // The driver writes to the servos and the board at cmd_rate.
     if (t >= next_cmd_ - 1e-9) {
@@ -260,8 +283,11 @@ private:
     if (lidar_site_ >= 0) {
       scanner_.scan(m, d, lidar_site_, lidar_body_, t, m->opt.timestep);
       if (scanner_.frame_ready(t)) {
+        // Two statements: argument evaluation order is unspecified, and
+        // reading start before take_frame sets it stamps the cloud 0.1 s late.
         double start = t;
-        publish_cloud(scanner_.take_frame(t, start), start);
+        const auto points = scanner_.take_frame(t, start);
+        publish_cloud(points, start);
       }
       if (imu_accel_ >= 0 && t >= next_imu_ - 1e-9) {
         next_imu_ += imu_period_;
@@ -407,6 +433,18 @@ private:
     odom.twist.twist.linear.y = linear[1];
     odom.twist.twist.linear.z = linear[2];
     truth_pub_->publish(odom);
+    if (movers_.size() > 0) {
+      geometry_msgs::msg::PoseArray poses;
+      poses.header = odom.header;
+      for (const auto & xy : movers_.positions()) {
+        geometry_msgs::msg::Pose pose;
+        pose.position.x = xy[0];
+        pose.position.y = xy[1];
+        pose.orientation.w = 1.0;
+        poses.poses.push_back(pose);
+      }
+      movers_pub_->publish(poses);
+    }
   }
 
   // Viewer overlay (physics mutex held).
@@ -471,6 +509,24 @@ private:
   double gyro_bias_[3] = {0.0, 0.0, 0.0};  // rad/s, constant offset
   double accel_noise_ = 0.02;
 
+  // Physics thread (mutex held): the viewer reads geom_rgba under the same mutex.
+  void update_light()
+  {
+    const bool on = light_on_;
+    if (light_geom_ < 0 || on == light_shown_) {return;}
+    light_shown_ = on;
+    static const float off_rgba[4] = {0.0f, 0.25f, 0.05f, 1.0f};
+    static const float on_rgba[4] = {0.45f, 1.0f, 0.45f, 1.0f};
+    std::memcpy(light_model_->geom_rgba + 4 * light_geom_, on ? on_rgba : off_rgba,
+      sizeof(off_rgba));
+  }
+
+  // Signal light: set by the ROS thread, shown by the physics thread.
+  std::atomic<bool> light_on_{false};
+  bool light_shown_ = false;
+  mjModel * light_model_ = nullptr;
+  int light_geom_ = -1;
+
   // Simulated hardware (physics thread / physics mutex).
   std::unique_ptr<SimHardware> hardware_;
   int chassis_id_ = -1;
@@ -480,6 +536,8 @@ private:
   bool timed_out_ = true;
   std::deque<LowState> state_queue_;
   LidarScanner scanner_;
+  MovingObstacles movers_;
+  long mover_seed_ = -1;
   int lidar_site_ = -1;
   int lidar_body_ = -1;
   int imu_accel_ = -1;
@@ -498,9 +556,11 @@ private:
   rclcpp::Publisher<rosgraph_msgs::msg::Clock>::SharedPtr clock_pub_;
   rclcpp::Publisher<LowState>::SharedPtr state_pub_;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr truth_pub_;
+  rclcpp::Publisher<geometry_msgs::msg::PoseArray>::SharedPtr movers_pub_;
   rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr cloud_pub_;
   rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
   rclcpp::Subscription<LowCmd>::SharedPtr cmd_sub_;
+  rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr light_sub_;
 };
 
 }  // namespace swerve_mujoco

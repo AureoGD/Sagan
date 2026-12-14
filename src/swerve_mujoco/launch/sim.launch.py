@@ -19,7 +19,9 @@ def generate_launch_description():
     models = os.path.join(get_package_share_directory("swerve_description"), "models")
     args = [
         DeclareLaunchArgument("world", default_value="empty",
-                              description="empty (grass field) or obstacles (lidar test)"),
+                              description="empty (grass field), obstacles, gaps (60 cm "
+                                          "openings) or terrain (grass/dirt/rock): "
+                                          "swerve_description/models/scene_<world>.xml"),
         DeclareLaunchArgument("ground", default_value="grass",
                               description="grass, dirt or checker"),
         DeclareLaunchArgument("headless", default_value="false",
@@ -38,8 +40,9 @@ def generate_launch_description():
             LaunchConfiguration("params_file"),
             {
                 "model_file": PythonExpression([
-                    "'", models, "/scene_obstacles.xml' if '", LaunchConfiguration("world"),
-                    "' == 'obstacles' else '", models, "/scene.xml'"]),
+                    "'", models, "/scene.xml' if '", LaunchConfiguration("world"),
+                    "' == 'empty' else '", models, "/scene_' + '", LaunchConfiguration("world"),
+                    "' + '.xml'"]),
                 "ground": LaunchConfiguration("ground"),
                 "headless": ParameterValue(LaunchConfiguration("headless"), value_type=bool),
                 "real_time_factor": ParameterValue(LaunchConfiguration("real_time_factor"),

@@ -21,8 +21,10 @@ slam_toolbox:
     throttle_scans: 1
     transform_publish_period: 0.02
     map_update_interval: 2.0
-    resolution: 0.05
-    min_laser_range: 0.5
+    # 2.5 cm: a saved map at 5 cm made walls up to a cell thicker and a 0.60 m
+    # channel read 0.50 m, too narrow for the planner on the saved map.
+    resolution: 0.025
+    min_laser_range: 0.4
     max_laser_range: 20.0
     minimum_time_interval: 0.2
     transform_timeout: 0.2

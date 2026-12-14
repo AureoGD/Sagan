@@ -132,18 +132,34 @@ public:
 private:
   ModuleCommand pick(double forward, double backward, double speed, double previous) const
   {
-    const double d_forward = std::abs(wrap_angle(forward - previous));
-    const double d_backward = std::abs(wrap_angle(backward - previous));
-    // Keep the side the wheel is on while the wanted direction is less than
-    // the hysteresis past the limit (no back-and-forth flips at the limit).
-    const bool forward_closer = d_forward <= d_backward;
-    const double closer = forward_closer ? forward : backward;
-    if (std::abs(closer) <= max_steer_ + hysteresis_ + 1e-9) {
-      return clamped(closer, forward_closer ? speed : -speed);
+    // The steering joint has hard limits: the swing is the plain difference
+    // of angles, not the shortest way round the circle. Try every angle that
+    // points the wheel along (speed +) or against (speed -) the wanted
+    // direction, +/- one turn, and take the smallest swing inside the range.
+    // Angles up to the hysteresis past the limit are accepted when they are
+    // the closest: a wheel at the limit does not flip back and forth.
+    const double limit = max_steer_ + hysteresis_ + 1e-9;
+    bool found = false;
+    ModuleCommand best{previous, 0.0};
+    double best_swing = 0.0;
+    for (int side = 0; side < 2; ++side) {
+      const double base = side == 0 ? forward : backward;
+      const double sign = side == 0 ? 1.0 : -1.0;
+      for (int turn = -1; turn <= 1; ++turn) {
+        const double angle = base + 2.0 * M_PI * turn;
+        if (std::abs(angle) > limit) {
+          continue;
+        }
+        const double swing = std::abs(angle - previous);
+        if (!found || swing < best_swing - 1e-12) {
+          found = true;
+          best = {angle, sign * speed};
+          best_swing = swing;
+        }
+      }
     }
-    const double other = forward_closer ? backward : forward;
-    if (std::abs(other) <= max_steer_ + 1e-9) {
-      return {other, forward_closer ? -speed : speed};
+    if (found) {
+      return clamped(best.angle, best.speed);
     }
     // Neither fits a narrow steering range: steer to the limit.
     return clamped(forward, speed);

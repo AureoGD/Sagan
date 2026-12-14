@@ -5,13 +5,22 @@ pointcloud_to_laserscan:
   ros__parameters:
     target_frame: base_link
     transform_tolerance: 0.05
-    min_height: 0.10   # above ground noise; obstacles lower than this are not seen
-    max_height: 1.00   # robot plus margin
+    # 0.25 m: above the ground the lidar sees on rough fields (trek2 relief up
+    # to 11 cm, plus a few degrees of tilt). At 0.10 the ground showed up as
+    # arcs in the scan and the SLAM map drifted. Every Trekking obstacle is
+    # 0.4 m or taller; lower ones (10-25 cm) are still seen by the costmaps'
+    # voxel layer, which uses the full cloud.
+    min_height: 0.25
+    # The robot is at most 0.50 m tall (rule 2.4): anything higher is passable.
+    # At 1.0 the trek3 tunnel roof (0.65 m) closed the tunnel in the map; at
+    # 0.60 range noise on the roof still put points in the band, and the
+    # mission's straight drive stopped in the tunnel as "blocked".
+    max_height: 0.55
     angle_min: -3.14159
     angle_max: 3.14159
     angle_increment: 0.0087  # 0.5 deg
     scan_time: 0.1           # L1 cloud rate 10 Hz
-    range_min: 0.50   # drops the robot's own wheels (corners 0.49 m from the center)
+    range_min: 0.40   # drops the robot's own wheels (they reach 0.35 m from the center)
     range_max: 20.0
     use_inf: true
     inf_epsilon: 1.0

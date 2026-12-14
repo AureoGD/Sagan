@@ -17,7 +17,7 @@ swerve_mujoco:
     steer:
       stall_torque: 2.9          # N m; 12 V version about 30 kg cm       PLACEHOLDER
       no_load_speed: 4.7         # rad/s                                  PLACEHOLDER
-      default_max_accel: 50.0    # rad/s^2 when LowCmd gives 0            PLACEHOLDER
+      default_max_accel: 38.96   # rad/s^2 when LowCmd gives 0: ACC 254 (254 x 100 steps/s^2)
       kp: 30.0                   # N m/rad, servo position loop           PLACEHOLDER
       kd: 1.0                    # N m s/rad                              PLACEHOLDER
       deadband_ticks: 1
@@ -29,12 +29,18 @@ swerve_mujoco:
       time_constant: 0.08        # s, measured closed-loop response        PLACEHOLDER
       dead_time: 0.02            # s                                      PLACEHOLDER
       max_accel: 200.0           # rad/s^2, board ramp limit (if any)      PLACEHOLDER
-      max_speed: 10.0            # rad/s; board $spd limit 1000 mm/s / 0.10 m wheel radius
+      max_speed: 15.4            # rad/s; board $spd limit 1000 mm/s / 0.065 m wheel radius
       stall_torque: 0.47         # N m; 4.8 kg cm (Yahboom MD520Z30_12V spec)
       no_load_speed: 35.0        # rad/s; 333 rpm (Yahboom spec, 12 V)
-      tracking_gain: 1.0         # N m s/rad, keep the motor lag small     PLACEHOLDER
+      tracking_gain: 1.0         # N m s/rad, speed loop P                 PLACEHOLDER
+      integral_gain: 10.0        # N m/rad, speed loop I (board PID)       PLACEHOLDER
       counts_per_rev: 1320       # 11 lines x 4 edges x 30 gear (Yahboom docs)
       speed_period: 0.01         # s; board reports counts per 10 ms ($MTEP)
+
+    # Moving obstacles (mover_* mocap bodies, Trekking worlds): -1 = new random
+    # pattern every run, >= 0 = repeat the same one.
+    movers:
+      seed: -1
 
     # Simulated Unitree L1 lidar (mounting pose: models/swerve_robot.xml and
     # urdf/swerve.urdf). Topics and frames should match the real driver.

@@ -2,9 +2,11 @@
 # (Humble). The map and map -> odom come from slam_toolbox, so no AMCL or
 # map_server here.
 #
-# Robot: 0.70 x 0.70 m footprint (wheel centres at +-0.245 m, radius 0.10 m).
+# Robot: wheel centres (steering axes) at +-0.185 m, wheels r = 0.065 m:
+# 0.50 x 0.42 m with the wheels straight, 0.51 x 0.51 m envelope at the worst
+# steering angle. Footprint 0.50 x 0.46 m (see the costmaps).
 # Holonomic: MPPI with the Omni motion model plans vx, vy and wz.
-# The swerve controller limits are 1.5 m/s and 1.0 m/s^2; Nav2 stays below them.
+# The swerve controller limits are 1.0 m/s and 1.0 m/s^2 (Yahboom wheel limit).
 #
 # use_sim_time is rewritten by the launch file (true in simulation).
 
@@ -18,6 +20,7 @@ bt_navigator:
     default_server_timeout: 20
     wait_for_service_timeout: 1000
     plugin_lib_names:
+      - swerve_bt_nodes   # ours: src/swerve_bt_nodes.cpp (CopyPath, PathUsable)
       - nav2_compute_path_to_pose_action_bt_node
       - nav2_compute_path_through_poses_action_bt_node
       - nav2_smooth_path_action_bt_node
@@ -103,9 +106,12 @@ controller_server:
       model_dt: 0.05
       batch_size: 2000
       iteration_count: 1
+      # Small sampling noise: in a 0.60 m opening the robot has about 5 cm a
+      # side and must stay within ~3 deg of square. With wz_std 0.4 nearly
+      # every sample collided ("Optimizer fail to compute path").
       vx_std: 0.2
-      vy_std: 0.2
-      wz_std: 0.4
+      vy_std: 0.1
+      wz_std: 0.15
       # The L1 looks forward: it cannot see low obstacles beside or behind
       # the robot. Reverse and sideways motion are allowed but kept slow.
       vx_max: 1.0
@@ -173,10 +179,12 @@ controller_server:
       PathAngleCritic:
         enabled: true
         cost_power: 1
-        cost_weight: 2.0
+        # Keep the heading on the path from 0.2 rad (11 deg) on: the square
+        # robot only fits a 0.60 m opening within about 15 deg of square.
+        cost_weight: 4.0
         offset_from_furthest: 4
         threshold_to_consider: 0.5
-        max_angle_to_furthest: 1.0
+        max_angle_to_furthest: 0.2
         mode: 0
       TwirlingCritic:
         enabled: true
@@ -194,9 +202,14 @@ local_costmap:
       rolling_window: true
       width: 5
       height: 5
-      resolution: 0.05
-      footprint: "[[0.35, 0.35], [0.35, -0.35], [-0.35, -0.35], [-0.35, 0.35]]"
-      footprint_padding: 0.05
+      resolution: 0.025   # fine grid: 0.60 m openings leave 7 cm a side
+      # 0.50 x 0.46 m: chassis 0.42 wide, wheels reach y 0.21 m when straight
+      # and 0.23 m steered 20 deg (along a narrow passage the wheels stay near
+      # straight). At 0.49 m (35 deg) the controller fought the 0.60 m trek1
+      # channel, turned inside it and touched the wall. The full 0.51 x 0.51
+      # envelope (any steering angle) would leave only 4.5 cm a side.
+      footprint: "[[0.25, 0.23], [0.25, -0.23], [-0.25, -0.23], [-0.25, 0.23]]"
+      footprint_padding: 0.0
       plugins: ["voxel_layer", "inflation_layer"]
       voxel_layer:
         plugin: "nav2_costmap_2d::VoxelLayer"
@@ -205,21 +218,23 @@ local_costmap:
         origin_z: 0.0
         z_resolution: 0.0625   # 16 voxels max -> 1.0 m
         z_voxels: 16
-        max_obstacle_height: 1.0
+        max_obstacle_height: 0.55
         mark_threshold: 0
         # The 3D cloud directly (sees things the flat scan misses, e.g. a
         # table edge) plus the scan for clearing all around.
         observation_sources: cloud scan
         cloud:
-          topic: /unilidar/cloud
+          topic: /unilidar/cloud_deskewed
           data_type: "PointCloud2"
           # The L1 cloud is sparse: keep 0.5 s of clouds so a low obstacle hit
           # by a few points stays marked.
           observation_persistence: 0.5
-          # Low enough to see a curb or step the wheels (r = 0.10 m) cannot climb;
-          # above the ground noise of the lidar.
-          min_obstacle_height: 0.05
-          max_obstacle_height: 1.0
+          # Above what the wheels (r = 0.065 m) drive over: speed bumps (4.5 cm),
+          # 8 cm decks and their ramps, plus lidar noise. At 0.05 a 4.5 cm bump
+          # was marked lethal and the robot never crossed it (trek3).
+          # Trade-off: a 6-10 cm curb is not seen.
+          min_obstacle_height: 0.10
+          max_obstacle_height: 0.55
           marking: True
           clearing: True
           obstacle_max_range: 4.0
@@ -229,7 +244,7 @@ local_costmap:
         scan:
           topic: /scan
           data_type: "LaserScan"
-          max_obstacle_height: 1.0
+          max_obstacle_height: 0.55
           marking: True
           clearing: True
           inf_is_valid: True
@@ -239,8 +254,10 @@ local_costmap:
           raytrace_min_range: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.0
-        inflation_radius: 0.8
+        # Cost falls fast away from obstacles: in a 0.60 m opening the robot
+        # center is only 4 cm past the inscribed radius.
+        cost_scaling_factor: 10.0
+        inflation_radius: 0.5
       always_send_full_costmap: True
 
 global_costmap:
@@ -251,19 +268,31 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_link
       use_sim_time: True
-      footprint: "[[0.35, 0.35], [0.35, -0.35], [-0.35, -0.35], [-0.35, 0.35]]"
-      footprint_padding: 0.05
-      resolution: 0.05
+      # 0.50 x 0.46 m: chassis 0.42 wide, wheels reach y 0.21 m when straight
+      # and 0.23 m steered 20 deg (along a narrow passage the wheels stay near
+      # straight). At 0.49 m (35 deg) the controller fought the 0.60 m trek1
+      # channel, turned inside it and touched the wall. The full 0.51 x 0.51
+      # envelope (any steering angle) would leave only 4.5 cm a side. In such an opening the
+      # planner sees the robot centre as free only within a few cm of the
+      # middle, so the behaviour trees replan only when the path is blocked
+      # (a replan from slightly off-centre fails "Starting point in lethal space").
+      footprint: "[[0.25, 0.23], [0.25, -0.23], [-0.25, -0.23], [-0.25, 0.23]]"
+      footprint_padding: 0.0
+      # 2.5 cm like the local costmap: on a 5 cm grid the centre of a 0.60 m
+      # opening rounds into the inscribed zone and the planner goes around.
+      resolution: 0.025
       track_unknown_space: true
-      # A 40 x 40 m window that follows the robot, in the map frame, built
-      # from the lidar. Not the SLAM map (static layer): the L1 maps only
-      # obstacles, so in open ground the SLAM map can be small and a goal
-      # outside it could not be planned. Here any goal within 20 m can be,
-      # through unknown space if needed. SLAM still corrects drift
-      # (map -> odom). With a saved map, add a static_layer first.
+      # Mapping mode: a 32 x 32 m window that follows the robot, in the map
+      # frame, built from the lidar. Not the SLAM map (static layer): the L1
+      # maps only obstacles, so in open ground the SLAM map can be small and a
+      # goal outside it could not be planned. Here any goal within 16 m can
+      # be (24 m was too small: Trekking markers 14 m apart failed), through
+      # unknown space if needed. SLAM still corrects drift (map -> odom).
+      # Localization mode (saved map): navigation.launch.py adds a
+      # static_layer and makes this map-sized instead of rolling.
       rolling_window: true
-      width: 40
-      height: 40
+      width: 32
+      height: 32
       plugins: ["voxel_layer", "inflation_layer"]
       # Same 3D obstacle sources as the local costmap, so the global plan
       # also avoids low obstacles (steps, curbs) that the flat scan misses.
@@ -274,15 +303,15 @@ global_costmap:
         origin_z: 0.0
         z_resolution: 0.0625
         z_voxels: 16
-        max_obstacle_height: 1.0
+        max_obstacle_height: 0.55
         mark_threshold: 0
         observation_sources: cloud scan
         cloud:
-          topic: /unilidar/cloud
+          topic: /unilidar/cloud_deskewed
           data_type: "PointCloud2"
           observation_persistence: 0.5
-          min_obstacle_height: 0.05
-          max_obstacle_height: 1.0
+          min_obstacle_height: 0.10   # see the local costmap
+          max_obstacle_height: 0.55
           marking: True
           clearing: True
           obstacle_max_range: 4.0
@@ -292,7 +321,7 @@ global_costmap:
         scan:
           topic: /scan
           data_type: "LaserScan"
-          max_obstacle_height: 1.0
+          max_obstacle_height: 0.55
           marking: True
           clearing: True
           inf_is_valid: True
@@ -302,8 +331,10 @@ global_costmap:
           raytrace_min_range: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.0
-        inflation_radius: 0.8
+        # Gentler than the local one: the planner keeps away from walls
+        # where there is room, and still fits 0.60 m openings.
+        cost_scaling_factor: 5.0
+        inflation_radius: 0.7
       always_send_full_costmap: True
 
 planner_server:
