@@ -2,9 +2,9 @@
 # (Humble). The map and map -> odom come from slam_toolbox, so no AMCL or
 # map_server here.
 #
-# Robot: wheel centres (steering axes) at +-0.185 m, wheels r = 0.065 m:
-# 0.50 x 0.42 m with the wheels straight, 0.51 x 0.51 m envelope at the worst
-# steering angle. Footprint 0.50 x 0.46 m (see the costmaps).
+# Robot: wheel centres (steering axes) at +-0.185 m, wheels r = 0.060 m:
+# 0.49 x 0.42 m with the wheels straight, 0.50 x 0.50 m envelope at any
+# steering angle (rule 2.4). Footprint 0.50 x 0.46 m (see the costmaps).
 # Holonomic: MPPI with the Omni motion model plans vx, vy and wz.
 # The swerve controller limits are 1.0 m/s and 1.0 m/s^2 (Yahboom wheel limit).
 #
@@ -206,8 +206,8 @@ local_costmap:
       # 0.50 x 0.46 m: chassis 0.42 wide, wheels reach y 0.21 m when straight
       # and 0.23 m steered 20 deg (along a narrow passage the wheels stay near
       # straight). At 0.49 m (35 deg) the controller fought the 0.60 m trek1
-      # channel, turned inside it and touched the wall. The full 0.51 x 0.51
-      # envelope (any steering angle) would leave only 4.5 cm a side.
+      # channel, turned inside it and touched the wall. The full 0.50 x 0.50
+      # envelope (any steering angle) would leave only 5 cm a side.
       footprint: "[[0.25, 0.23], [0.25, -0.23], [-0.25, -0.23], [-0.25, 0.23]]"
       footprint_padding: 0.0
       plugins: ["voxel_layer", "inflation_layer"]
@@ -229,7 +229,7 @@ local_costmap:
           # The L1 cloud is sparse: keep 0.5 s of clouds so a low obstacle hit
           # by a few points stays marked.
           observation_persistence: 0.5
-          # Above what the wheels (r = 0.065 m) drive over: speed bumps (4.5 cm),
+          # Above what the wheels (r = 0.060 m) drive over: speed bumps (4.5 cm),
           # 8 cm decks and their ramps, plus lidar noise. At 0.05 a 4.5 cm bump
           # was marked lethal and the robot never crossed it (trek3).
           # Trade-off: a 6-10 cm curb is not seen.
@@ -271,8 +271,8 @@ global_costmap:
       # 0.50 x 0.46 m: chassis 0.42 wide, wheels reach y 0.21 m when straight
       # and 0.23 m steered 20 deg (along a narrow passage the wheels stay near
       # straight). At 0.49 m (35 deg) the controller fought the 0.60 m trek1
-      # channel, turned inside it and touched the wall. The full 0.51 x 0.51
-      # envelope (any steering angle) would leave only 4.5 cm a side. In such an opening the
+      # channel, turned inside it and touched the wall. The full 0.50 x 0.50
+      # envelope (any steering angle) would leave only 5 cm a side. In such an opening the
       # planner sees the robot centre as free only within a few cm of the
       # middle, so the behaviour trees replan only when the path is blocked
       # (a replan from slightly off-centre fails "Starting point in lethal space").

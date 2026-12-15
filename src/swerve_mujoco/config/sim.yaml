@@ -29,7 +29,7 @@ swerve_mujoco:
       time_constant: 0.08        # s, measured closed-loop response        PLACEHOLDER
       dead_time: 0.02            # s                                      PLACEHOLDER
       max_accel: 200.0           # rad/s^2, board ramp limit (if any)      PLACEHOLDER
-      max_speed: 15.4            # rad/s; board $spd limit 1000 mm/s / 0.065 m wheel radius
+      max_speed: 16.7            # rad/s; board $spd limit 1000 mm/s / 0.060 m wheel radius
       stall_torque: 0.47         # N m; 4.8 kg cm (Yahboom MD520Z30_12V spec)
       no_load_speed: 35.0        # rad/s; 333 rpm (Yahboom spec, 12 V)
       tracking_gain: 1.0         # N m s/rad, speed loop P                 PLACEHOLDER

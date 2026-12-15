@@ -67,7 +67,7 @@ def square_corners(x, y, yaw, half):
 CHASSIS_HALF = 0.21
 LIDAR_BOX = (0.17, 0.25, 0.04)          # x from, x to, half width
 WHEEL_POS = 0.185
-WHEEL_R, WHEEL_HALF_W = 0.065, 0.025
+WHEEL_R, WHEEL_HALF_W = 0.060, 0.025
 STEER_JOINTS = {"steer_fl": (1, 1), "steer_fr": (1, -1), "steer_rl": (-1, 1), "steer_rr": (-1, -1)}
 
 

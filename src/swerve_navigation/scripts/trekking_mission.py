@@ -215,6 +215,34 @@ class Mission(Node):
                 best, best_d = (wx, wy), d
         return best
 
+    def walls_ahead(self, half_gap):
+        """Side offset and heading error from the passage walls in /scan:
+        a line y = a + b*x (base_link) fitted to the points on each side
+        within 0.25-1.2 m ahead. Returns (e, yaw_err) in drive_line's
+        convention (e > 0: left of the centre line), or None unless both
+        walls are seen at about the passage width. trek1 P3: the channel
+        is 0.60 m for a 0.50 m robot, 5 cm a side, and the map pose was
+        8 cm off at its mouth (the robot hit the wall end)."""
+        m = self.scan
+        if m is None:
+            return None
+        r = np.asarray(m.ranges, float)
+        ang = m.angle_min + m.angle_increment * np.arange(len(r))
+        ok = np.isfinite(r)
+        x, y = r[ok] * np.cos(ang[ok]), r[ok] * np.sin(ang[ok])
+        near = (x > 0.25) & (x < 1.2) & (np.abs(y) > 0.15) & (np.abs(y) < half_gap + 0.25)
+        fits = []
+        for side in (1, -1):
+            sel = near & (np.sign(y) == side)
+            if np.count_nonzero(sel) < 5 or np.ptp(x[sel]) < 0.3:
+                return None
+            b, a0 = np.polyfit(x[sel], y[sel], 1)
+            fits.append((a0, b))
+        (al, bl), (ar, br) = fits
+        if abs((al - ar) - 2 * half_gap) > 0.12 or abs(bl - br) > 0.1 or abs(bl + br) / 2 > 0.3:
+            return None
+        return -(al + ar) / 2, math.atan((bl + br) / 2)
+
     def blocked_ahead(self, length=0.35, half_width=0.20):
         """Scan points (base_link) in the corridor just ahead of the robot."""
         m = self.scan
@@ -227,13 +255,17 @@ class Mission(Node):
         front = 0.25    # robot half length
         return bool(np.any((x > front) & (x < front + length) & (np.abs(y) < half_width)))
 
-    def drive_line(self, entry, exit_, t0):
+    def drive_line(self, entry, exit_, t0, half_gap=0.45):
         """Drive straight from where the robot is along the line entry -> exit,
         heading fixed along it, until at most 5 cm short of the exit.
         Returns "ok", or "blocked"/"off line"/"no progress" (then Nav2 takes
         over). Speed --pass-speed; side offset and heading corrected from
-        the map pose."""
+        the map pose. The corridor checked for obstacles keeps 0.15 m from
+        the sides of the passage (half_gap: half its width): at 0.20 m the
+        walls of the 0.60 m trek1 channel, 0.30 m away, were in it with 3 cm
+        of offset and 3 deg of heading ("blocked" at the channel mouth)."""
         a = self.args
+        corridor = max(0.08, min(0.20, half_gap - 0.15))
         e0, e1 = np.array(entry[:2], float), np.array(exit_[:2], float)
         u = (e1 - e0) / np.linalg.norm(e1 - e0)
         nperp = np.array([-u[1], u[0]])
@@ -242,6 +274,8 @@ class Mission(Node):
         result = None
         log = self.get_logger()
         first = True
+        used_walls = False
+        bias = None                  # (offset, heading) map minus walls
         p, s, e, yaw_err = None, 0.0, 0.0, 0.0
         start = self.now()
         while rclpy.ok():
@@ -257,6 +291,22 @@ class Mission(Node):
             s = float((q - e1) @ u)          # < 0 before the exit
             e = float((q - e0) @ nperp)      # side offset from the line
             yaw_err = (yaw_ref - p[2] + math.pi) % (2 * math.pi) - math.pi
+            walls = self.walls_ahead(half_gap) if half_gap < 0.40 else None
+            if walls is not None:
+                # Narrow passage: trust the walls, not the map. Keep the
+                # difference: near the exit the walls ahead get too short to
+                # fit (and closer than the 0.4 m scan minimum), and going
+                # back to the raw map pose (8 cm off) put the robot into the
+                # trek1 channel wall.
+                bias = (e - walls[0], yaw_err - walls[1])
+                e, yaw_err = walls
+            elif bias is not None:
+                e, yaw_err = e - bias[0], yaw_err - bias[1]
+            if walls is not None:
+                if not used_walls:
+                    log.info(f"[{now - t0:6.1f}s]   walls seen: offset {e:+.3f} m, "
+                             f"heading error {math.degrees(yaw_err):+.1f} deg")
+                    used_walls = True
             if first:
                 log.info(f"[{now - t0:6.1f}s]   straight drive: {-s:.2f} m to the exit, "
                          f"offset {e:+.3f} m, heading error {math.degrees(yaw_err):+.1f} deg")
@@ -273,7 +323,7 @@ class Mission(Node):
             if now - best_t > 4.0 or now - start > 20.0:
                 result = "no progress"
                 break
-            if self.blocked_ahead():
+            if self.blocked_ahead(half_width=corridor):
                 blocked_since = blocked_since or now
                 if now - blocked_since > 3.0:
                     result = "blocked"
@@ -289,7 +339,8 @@ class Mission(Node):
                 max(0.0, min(1.0, (0.175 - abs(yaw_err)) / 0.12))
             v_lat = max(-0.15, min(0.15, -1.5 * e))
             wx, wy = v * u + v_lat * nperp
-            c, sn = math.cos(p[2]), math.sin(p[2])
+            yaw_used = yaw_ref - yaw_err     # = p[2] unless the walls corrected it
+            c, sn = math.cos(yaw_used), math.sin(yaw_used)
             cmd = Twist()
             cmd.linear.x, cmd.linear.y = c * wx + sn * wy, -sn * wx + c * wy
             cmd.angular.z = max(-0.5, min(0.5, 2.0 * yaw_err))
@@ -373,7 +424,7 @@ class Mission(Node):
                     nrm, half_w = np.array([-t[1], t[0]]), np.linalg.norm(p2 - p1) / 2
                     q0 = self.pose()
                     side0 = q0 is not None and (np.array(q0[:2]) - mid) @ nrm > 0
-                    res = self.drive_line(pts[1], pts[2], t0)
+                    res = self.drive_line(pts[1], pts[2], t0, half_w)
                     q1 = self.pose()
                     crossed = q1 is not None and ((np.array(q1[:2]) - mid) @ nrm > 0) != side0 \
                         and abs((np.array(q1[:2]) - mid) @ t) <= half_w + 0.5

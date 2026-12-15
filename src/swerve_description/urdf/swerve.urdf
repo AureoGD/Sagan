@@ -25,7 +25,7 @@
   </link>
   <joint name="chassis_joint" type="fixed">
     <parent link="base_link"/><child link="chassis"/>
-    <origin xyz="0 0 0.220"/>
+    <origin xyz="0 0 0.215"/>
   </joint>
 
   <!-- Unitree L1 lidar on a front bracket, dome axis tilted 90 deg: pointing
@@ -66,16 +66,16 @@
   <link name="wheel_fl_link">
     <visual>
       <origin rpy="1.5707963 0 0"/>
-      <geometry><cylinder radius="0.065" length="0.05"/></geometry><material name="tire"/>
+      <geometry><cylinder radius="0.060" length="0.05"/></geometry><material name="tire"/>
     </visual>
     <visual>
-      <geometry><box size="0.11 0.053 0.016"/></geometry><material name="stripe"/>
+      <geometry><box size="0.10 0.053 0.016"/></geometry><material name="stripe"/>
     </visual>
     <collision>
       <origin rpy="1.5707963 0 0"/>
-      <geometry><cylinder radius="0.065" length="0.05"/></geometry>
+      <geometry><cylinder radius="0.060" length="0.05"/></geometry>
     </collision>
-    <inertial><mass value="0.65"/><inertia ixx="0.000822" iyy="0.00137" izz="0.000822" ixy="0" ixz="0" iyz="0"/></inertial>
+    <inertial><mass value="0.65"/><inertia ixx="0.000720" iyy="0.00117" izz="0.000720" ixy="0" ixz="0" iyz="0"/></inertial>
   </link>
   <joint name="wheel_fl" type="continuous">
     <parent link="steer_fl_link"/><child link="wheel_fl_link"/>
@@ -96,16 +96,16 @@
   <link name="wheel_fr_link">
     <visual>
       <origin rpy="1.5707963 0 0"/>
-      <geometry><cylinder radius="0.065" length="0.05"/></geometry><material name="tire"/>
+      <geometry><cylinder radius="0.060" length="0.05"/></geometry><material name="tire"/>
     </visual>
     <visual>
-      <geometry><box size="0.11 0.053 0.016"/></geometry><material name="stripe"/>
+      <geometry><box size="0.10 0.053 0.016"/></geometry><material name="stripe"/>
     </visual>
     <collision>
       <origin rpy="1.5707963 0 0"/>
-      <geometry><cylinder radius="0.065" length="0.05"/></geometry>
+      <geometry><cylinder radius="0.060" length="0.05"/></geometry>
     </collision>
-    <inertial><mass value="0.65"/><inertia ixx="0.000822" iyy="0.00137" izz="0.000822" ixy="0" ixz="0" iyz="0"/></inertial>
+    <inertial><mass value="0.65"/><inertia ixx="0.000720" iyy="0.00117" izz="0.000720" ixy="0" ixz="0" iyz="0"/></inertial>
   </link>
   <joint name="wheel_fr" type="continuous">
     <parent link="steer_fr_link"/><child link="wheel_fr_link"/>
@@ -126,16 +126,16 @@
   <link name="wheel_rl_link">
     <visual>
       <origin rpy="1.5707963 0 0"/>
-      <geometry><cylinder radius="0.065" length="0.05"/></geometry><material name="tire"/>
+      <geometry><cylinder radius="0.060" length="0.05"/></geometry><material name="tire"/>
     </visual>
     <visual>
-      <geometry><box size="0.11 0.053 0.016"/></geometry><material name="stripe"/>
+      <geometry><box size="0.10 0.053 0.016"/></geometry><material name="stripe"/>
     </visual>
     <collision>
       <origin rpy="1.5707963 0 0"/>
-      <geometry><cylinder radius="0.065" length="0.05"/></geometry>
+      <geometry><cylinder radius="0.060" length="0.05"/></geometry>
     </collision>
-    <inertial><mass value="0.65"/><inertia ixx="0.000822" iyy="0.00137" izz="0.000822" ixy="0" ixz="0" iyz="0"/></inertial>
+    <inertial><mass value="0.65"/><inertia ixx="0.000720" iyy="0.00117" izz="0.000720" ixy="0" ixz="0" iyz="0"/></inertial>
   </link>
   <joint name="wheel_rl" type="continuous">
     <parent link="steer_rl_link"/><child link="wheel_rl_link"/>
@@ -156,16 +156,16 @@
   <link name="wheel_rr_link">
     <visual>
       <origin rpy="1.5707963 0 0"/>
-      <geometry><cylinder radius="0.065" length="0.05"/></geometry><material name="tire"/>
+      <geometry><cylinder radius="0.060" length="0.05"/></geometry><material name="tire"/>
     </visual>
     <visual>
-      <geometry><box size="0.11 0.053 0.016"/></geometry><material name="stripe"/>
+      <geometry><box size="0.10 0.053 0.016"/></geometry><material name="stripe"/>
     </visual>
     <collision>
       <origin rpy="1.5707963 0 0"/>
-      <geometry><cylinder radius="0.065" length="0.05"/></geometry>
+      <geometry><cylinder radius="0.060" length="0.05"/></geometry>
     </collision>
-    <inertial><mass value="0.65"/><inertia ixx="0.000822" iyy="0.00137" izz="0.000822" ixy="0" ixz="0" iyz="0"/></inertial>
+    <inertial><mass value="0.65"/><inertia ixx="0.000720" iyy="0.00117" izz="0.000720" ixy="0" ixz="0" iyz="0"/></inertial>
   </link>
   <joint name="wheel_rr" type="continuous">
     <parent link="steer_rr_link"/><child link="wheel_rr_link"/>

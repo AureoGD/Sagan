@@ -1,8 +1,9 @@
 # Sagan: swerve robot ROS 2 workspace
 
-ROS 2 workspace of Sagan, a four-wheel-steering (swerve) robot: 0.50 x 0.42 m
-with the wheels straight (0.51 x 0.51 m envelope at the worst steering angle),
-steering axes on a 0.37 m square, wheels 130 mm,
+ROS 2 workspace of Sagan, a four-wheel-steering (swerve) robot: 0.49 x 0.42 m
+with the wheels straight, 0.50 x 0.50 m envelope at any steering angle (the
+rule 2.4 limit), steering axes on a 0.37 m square, wheels 120 mm (the real
+robot's 130 mm wheels make it 0.51 m, 1 cm over),
 Feetech STS3215 steering servos (direct drive, +/-180 deg), 520 motors on a
 Yahboom Quad MD board, Unitree L1 lidar.
 ROS 2 Humble, Ubuntu 22.04.
@@ -30,7 +31,20 @@ on the real robot.
 
 ## Build
 
-Needs `pip install mujoco` (the C library comes with the Python package) and
+**On a new PC** (Ubuntu 22.04), `setup_pc.sh` checks everything the
+simulation needs, installs what is missing in the right order (ROS 2 Humble,
+the packages in the `package.xml` files, MuJoCo), builds and runs a short
+simulator test without windows:
+
+```
+sudo apt install git
+git clone https://github.com/AureoGD/Sagan.git ~/sagan/ros2_ws
+cd ~/sagan/ros2_ws
+./setup_pc.sh --check     # only report what is missing
+./setup_pc.sh             # install, build, test
+```
+
+By hand: needs `pip install mujoco` (the C library comes with the Python package) and
 `sudo apt install libglfw3-dev`. To use a MuJoCo release folder instead, add
 `--cmake-args -DMUJOCO_DIR=<folder>`.
 
@@ -193,7 +207,7 @@ Choices, and why:
   wide and the wheels reach 0.21 m to the side when straight (0.23 m steered
   20 deg; along a narrow passage they stay near straight). At 0.49 m (35 deg)
   the controller fought the 0.60 m trek1 channel and touched its wall; the
-  full envelope, any steering angle, is 0.51 x 0.51 m. Obstacles count from
+  full envelope, any steering angle, is 0.50 x 0.50 m. Obstacles count from
   0.10 to 0.60 m high (the robot is at most 0.50 m tall, so the 0.65 m trek3
   tunnel roof is passable). Both costmaps use
   a 2.5 cm grid (on 5 cm the centre of such an opening rounds into the
@@ -391,8 +405,8 @@ Then replay the same commands in the simulator and adjust until the curves
 match.
 
 **Wheel torque limits what Sagan can climb.** With the Yahboom MD520Z30
-spec (0.47 N m stall per wheel), the 0.065 m wheels and 11.6 kg, the four
-wheels give at most about 29 N: enough for a 15 deg slope, not for a 4.5 cm
+spec (0.47 N m stall per wheel), the 0.060 m wheels and 11.6 kg, the four
+wheels give at most about 31 N: enough for a 16 deg slope, not for a 4.5 cm
 bump (on trek3 the front wheels get over it, the rear ones stall against it).
 Measure the real stall torque (step 1) before relying on
 ramps or bumps; a lower gear ratio or bigger motors may be needed.

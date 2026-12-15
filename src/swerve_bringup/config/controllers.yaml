@@ -14,12 +14,12 @@ swerve_controller:
     wheel_joints: [wheel_fl, wheel_fr, wheel_rl, wheel_rr]
     wheel_x: [0.185, 0.185, -0.185, -0.185]   # m, body frame: wheel centres 0.37 m apart (real robot)
     wheel_y: [0.185, -0.185, 0.185, -0.185]
-    wheel_radius: 0.065                       # m (real wheel)
+    wheel_radius: 0.060                       # m: 0.50 m envelope (rule 2.4); real wheel 0.065
     max_steer_angle: 2.967                    # rad (170 deg); + hysteresis = the servo's +/-180 deg
     flip_hysteresis: 0.17                     # rad (10 deg) past the limit before a wheel flips
     flip_stop_angle: 1.05                     # rad (60 deg): larger steering swings brake to a stop first
 
-    max_wheel_speed: 15.4      # rad/s; Yahboom $spd limit 1000 mm/s at r = 0.065 m
+    max_wheel_speed: 16.7      # rad/s; Yahboom $spd limit 1000 mm/s at r = 0.060 m
     max_linear_speed: 1.0      # m/s (wheel limit above)
     max_angular_speed: 3.0     # rad/s
     max_linear_accel: 1.0      # m/s^2
